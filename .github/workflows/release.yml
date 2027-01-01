@@ -96,6 +96,10 @@ jobs:
           jar="target/Ziplines-${VERSION}.jar"
           [ -f "$jar" ] || { echo "::error::$jar was not built."; exit 1; }
 
-          gh release create "v${VERSION}" "$jar" \
+          # The copy keeps one name across releases, so that
+          # releases/latest/download/Ziplines.jar always fetches the newest jar.
+          cp "$jar" target/Ziplines.jar
+
+          gh release create "v${VERSION}" "$jar" target/Ziplines.jar \
             --title "Ziplines v${VERSION}" \
             --generate-notes
