@@ -26,6 +26,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.java.JavaPlugin;
 import revxrsal.commands.Lamp;
 import revxrsal.commands.bukkit.BukkitLamp;
+import revxrsal.commands.bukkit.BukkitVisitors;
 import revxrsal.commands.bukkit.actor.BukkitCommandActor;
 
 /**
@@ -84,7 +85,7 @@ public class ZiplinesPlugin extends JavaPlugin {
      * sub-command means writing its class and naming it here.
      */
     private void registerCommands() {
-        Lamp<BukkitCommandActor> lamp = BukkitLamp.builder(this)
+        Lamp<BukkitCommandActor> lamp = lampBuilder()
                 // Fills the @Dependency field each command class declares.
                 .dependency(ZiplineManager.class, ziplines)
                 // Completions for @ZiplineId, which need the manager and so cannot be built reflectively.
@@ -102,6 +103,30 @@ public class ZiplinesPlugin extends JavaPlugin {
                 new ZiplineEditCommand(),
                 new ZiplineListCommand()
         );
+    }
+
+    /**
+     * Starts a Lamp builder, without Brigadier on servers where Lamp cannot hook into it.
+     *
+     * <p>Lamp reaches into server internals for its Brigadier support, which a new Minecraft version
+     * can break, as 26.4 does on Spigot. Plain Bukkit commands still run and complete there, so they
+     * are used instead of leaving the plugin with no commands at all.
+     */
+    private Lamp.Builder<BukkitCommandActor> lampBuilder() {
+        try {
+            return BukkitLamp.builder(this);
+        } catch (LinkageError error) {
+            getLogger().info("Brigadier commands are not supported on this server version, using standard commands.");
+            // What BukkitLamp.builder sets up, less the Brigadier step.
+            return Lamp.<BukkitCommandActor>builder()
+                    .accept(BukkitVisitors.legacyColorCodes())
+                    .accept(BukkitVisitors.bukkitSenderResolver())
+                    .accept(BukkitVisitors.bukkitParameterTypes(false))
+                    .accept(BukkitVisitors.bukkitExceptionHandler())
+                    .accept(BukkitVisitors.bukkitPermissions())
+                    .accept(BukkitVisitors.registrationHooks(this))
+                    .accept(BukkitVisitors.pluginContextParameters(this));
+        }
     }
 
     private void register(Listener listener) {
